@@ -33,6 +33,18 @@ flowchart TD
 - RBAC grants are `user → role → permission`, scoped either to the business or to selected branches. Backend checks and Mongo query filters both enforce this.
 - Platform subscriptions and platform invoice records stay separate from each business's financial general ledger.
 
+## Phase 1 authentication and onboarding
+
+1. A trusted CLI initializes the single platform Super Admin from environment variables (never via a public bootstrap endpoint).
+2. The platform admin signs in, creates a business with `branchLimit`, currency, timezone, plan code and optional initial branches. The transaction seeds system roles and may invite a Business Admin.
+3. Invitees set their own passwords using one-time SHA-256-hashed invitation tokens. Email delivery is not configured: the authorized inviter must share the generated token through a secure channel.
+4. Access JWT lasts 15 minutes; the opaque 7-day refresh cookie is HttpOnly, rotated per use, bound to a persisted session, and invalidated by tokenVersion on password changes / logout-all. Frontend stores access JWT in memory and proxies API calls through its own origin.
+5. `AuthGuard` validates JWT **and** current user status, token version, membership and business status on every protected request. `PlatformGuard` protects platform-only controllers; `BusinessPermissionGuard` resolves effective permissions from active grants and assigns a business + branch scope. Every service query still requires a scoped MongoDB filter.
+6. Default roles are Business Admin, Branch Manager, HR Manager, Team Lead, Employee. Branch Manager is restricted to one branch grant; team-specific employee visibility waits for the phase 2 reporting tree. Custom role creation and delegation cannot exceed the creator's permissions.
+7. Optional TOTP (RFC 6238) encrypts the secret with AES-256-GCM using a separate deployment key; login enforces a 6-digit authenticator code or one-time hashed recovery code once enabled. MFA activation and deactivation revoke older access tokens via token version.
+
+This is a working feature foundation, **not production certification**: password-reset email flows, distributed attack throttling, immutable admin/audit events, deployment key rotation, actual Atlas E2E tests and full subscription charging are future hardening work.
+
 ## Data ownership rule
 
 `businesses` is a platform-level collection. Every tenant-owned collection, including `branches`, `users`, `employees`, `requests`, `payroll`, `chart_of_accounts`, `journal_entries` and `file_metadata`, has `businessId`. Records that belong to a branch additionally have `branchId`.

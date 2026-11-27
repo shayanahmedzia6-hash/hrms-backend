@@ -17,7 +17,7 @@ export class Branch {
   @Prop({ enum: ['active', 'archived'], default: 'active' })
   status: string;
 
-  @Prop({ default: null })
+  @Prop({ type: Date, default: null })
   archivedAt?: Date | null;
 }
 

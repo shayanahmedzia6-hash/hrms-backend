@@ -10,7 +10,7 @@ export class JournalEntry {
   @Prop({ required: true }) postingKey: string;
   @Prop({ required: true }) entryDate: Date;
   @Prop({ enum: ['posted', 'reversed'], default: 'posted' }) status: string;
-  @Prop({ default: null }) reversalOfId?: string | null;
+  @Prop({ type: String, default: null }) reversalOfId?: string | null;
   @Prop({ required: true }) currency: string;
   @Prop({ type: MongoSchema.Types.Decimal128, required: true })
   totalDebit: string;
@@ -24,8 +24,8 @@ JournalEntrySchema.index({ businessId: 1, postingKey: 1 }, { unique: true });
 export class JournalLine {
   @Prop({ required: true, index: true }) businessId: string;
   @Prop({ required: true, index: true }) journalId: string;
-  @Prop({ default: null, index: true }) branchId?: string | null;
-  @Prop({ default: null }) costCenterId?: string | null;
+  @Prop({ type: String, default: null, index: true }) branchId?: string | null;
+  @Prop({ type: String, default: null }) costCenterId?: string | null;
   @Prop({ required: true }) accountId: string;
   @Prop({ required: true, min: 1 }) lineNo: number;
   @Prop({ type: MongoSchema.Types.Decimal128, required: true }) debit: string;

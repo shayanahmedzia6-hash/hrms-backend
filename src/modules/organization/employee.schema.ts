@@ -8,7 +8,7 @@ export class Employee {
   @Prop({ required: true, index: true }) primaryDepartmentId: string;
   @Prop({ required: true }) employeeCode: string;
   @Prop({ required: true }) fullName: string;
-  @Prop({ default: null }) userId?: string | null;
+  @Prop({ type: String, default: null }) userId?: string | null;
   @Prop({ enum: ['active', 'inactive', 'terminated'], default: 'active' })
   status: string;
 }

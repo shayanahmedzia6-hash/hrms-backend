@@ -7,7 +7,7 @@ export class AccessGrant {
   @Prop({ required: true }) roleId: string;
   @Prop({ enum: ['business', 'branch'], required: true }) scopeType: string;
   // Null only for business-wide grants; branch grants require a branchId.
-  @Prop({ default: null, index: true }) branchId?: string | null;
+  @Prop({ type: String, default: null, index: true }) branchId?: string | null;
   @Prop({ enum: ['active', 'revoked'], default: 'active' }) status: string;
 }
 export const AccessGrantSchema = SchemaFactory.createForClass(AccessGrant);

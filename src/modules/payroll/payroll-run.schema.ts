@@ -6,7 +6,7 @@ export class PayrollPeriod {
   @Prop({ required: true }) monthKey: string;
   @Prop({ enum: ['open', 'processing', 'locked'], default: 'open' })
   status: string;
-  @Prop({ default: null }) lockedAt?: Date | null;
+  @Prop({ type: Date, default: null }) lockedAt?: Date | null;
 }
 export const PayrollPeriodSchema = SchemaFactory.createForClass(PayrollPeriod);
 PayrollPeriodSchema.index({ businessId: 1, monthKey: 1 }, { unique: true });
@@ -18,6 +18,6 @@ export class PayrollRun {
   @Prop({ enum: ['draft', 'approved', 'posted', 'locked'], default: 'draft' })
   status: string;
   @Prop({ required: true }) currency: string;
-  @Prop({ default: null }) journalId?: string | null;
+  @Prop({ type: String, default: null }) journalId?: string | null;
 }
 export const PayrollRunSchema = SchemaFactory.createForClass(PayrollRun);

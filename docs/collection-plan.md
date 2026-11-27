@@ -14,6 +14,8 @@ This is the **planned logical inventory**, not a claim that every collection has
 
 Grant scope is business or branch. An HR job designation is not an authorization role. Platform superadmins are outside tenant membership and must use separate protected platform APIs.
 
+**Phase 1 physical collections:** `users`, `roles`, `role_permissions`, `scoped_access_grants`, `auth_sessions`, `user_invitations`, `auth_login_attempts`. TOTP secrets and hashed recovery codes are fields inside `users`; planned separate `mfa_methods` and `mfa_recovery_codes` are not currently created. All other security collections listed above are planned and not yet present. Invite token plaintext is returned once and never stored.
+
 ## 3. Organization and employee identity (18)
 
 `departments`, `department_branch_links`, `designations`, `job_grades`, `teams`, `employees`, `employee_assignments`, `employee_department_assignments`, `reporting_relations`, `employment_contracts`, `emergency_contacts`, `qualifications`, `previous_experience`, `employment_history`, `dependents`, `employee_bank_accounts`, `employee_insurance`, `employee_documents`.

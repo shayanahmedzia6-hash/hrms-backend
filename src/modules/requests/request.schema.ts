@@ -15,7 +15,7 @@ export class EmployeeRequest {
     enum: ['draft', 'submitted', 'approved', 'rejected', 'cancelled'],
   })
   status: string;
-  @Prop({ default: null }) submittedAt?: Date | null;
+  @Prop({ type: Date, default: null }) submittedAt?: Date | null;
 }
 export const EmployeeRequestSchema =
   SchemaFactory.createForClass(EmployeeRequest);

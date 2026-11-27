@@ -22,6 +22,10 @@ export class Business {
 
   @Prop({ default: 0, min: 0 })
   activeBranchCount: number;
+
+  // Plan selection is recorded here; actual subscription billing is a later module.
+  @Prop({ required: true, trim: true })
+  subscriptionPlanCode: string;
 }
 
 export const BusinessSchema = SchemaFactory.createForClass(Business);

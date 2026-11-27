@@ -10,7 +10,7 @@ export class Account {
     enum: ['asset', 'liability', 'equity', 'revenue', 'expense'],
   })
   nature: string;
-  @Prop({ default: null }) parentId?: string | null;
+  @Prop({ type: String, default: null }) parentId?: string | null;
   @Prop({ default: true }) isPosting: boolean;
   @Prop({ default: false }) isSystem: boolean;
   @Prop({ default: true }) active: boolean;

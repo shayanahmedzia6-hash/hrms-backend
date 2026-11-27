@@ -5,7 +5,7 @@ The architecture is stable enough for staged implementation, but screen requirem
 | Phase | Deliverable | Testable exit condition |
 | --- | --- | --- |
 | 0 | 3 repos, latest frameworks, Atlas config examples, theme tokens, base schemas | All builds and unit tests pass |
-| 1 | Auth, MFA, invitations, RBAC, tenant bootstrap, branch limits | Business A cannot access B, and Branch 1 cannot access Branch 2 |
+| 1 | Auth, optional TOTP MFA, manual invitations, RBAC, tenant bootstrap, branch limits | Implemented API/UI and unit rules; Atlas-backed isolation E2E and delivery/audit hardening still pending |
 | 2 | Departments, employees, contracts, assignments, transfers, personal documents | One primary branch/department and full transfer history |
 | 3 | Shifts, configurable grace periods, punches, device adapters | Same offline punch replayed twice is counted once |
 | 4 | Leave/WFH/waivers/corrections and delegated approval workflows | Pending requests do not alter attendance or leave balance |

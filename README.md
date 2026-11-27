@@ -1,16 +1,50 @@
 # HRMS Backend
 
-NestJS 12, TypeScript 6, MongoDB Atlas / Mongoose. This service will own authentication, business isolation, branch RBAC and all HRMS rules. It is intentionally independent from the existing Venova production backend.
+NestJS 12, TypeScript 6, MongoDB Atlas / Mongoose. The Phase 1 API now implements authentication, role/branch scoping, tenant onboarding and invitations. It is intentionally independent from the existing Venova production backend.
 
 ## Local setup
 
 1. `npm install`
 2. Copy `.env.example` to `.env` (do **not** commit `.env`).
 3. Set your Atlas URI in `MONGODB_URI`; set `MONGODB_DB_NAME=hrms`.
-4. `npm run start:dev`
-5. `GET http://localhost:4000/api/v1/health`
+4. Generate two secrets with your own secure random generator:
+   - `JWT_SECRET`: at least 32 random bytes, encoded as a string.
+   - `MFA_ENCRYPTION_KEY`: 32 random bytes, represented by 64 hexadecimal characters.
+5. Set `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD` (12+ characters) in `.env`.
+6. `npm run build` then `npm run bootstrap:platform` **once** from a trusted machine. This creates the platform Super Admin; it refuses to overwrite an existing account. Immediately **remove `PLATFORM_ADMIN_PASSWORD` from `.env`**.
+7. `npm run start:dev`
+8. `GET http://localhost:4000/api/v1/health`
 
-The API requires a working MongoDB Atlas connection at startup. No deployment, data migration or Atlas configuration has happened yet.
+The API requires a working transaction-capable MongoDB Atlas connection at startup. No deployment or Atlas configuration has happened yet. This service has not been tested against your actual Atlas cluster.
+
+## Phase 1 API routes
+
+All routes have the `/api/v1` prefix. Except for the explicitly public endpoints, every route requires an access JWT in `Authorization: Bearer <token>`; the global guard rejects unprotected routes by default.
+
+| Route | Policy / operation |
+| --- | --- |
+| `POST /auth/login` | Public: email, password, `accountType`, and `businessCode` for business logins; optional `mfaCode`. Returns 15-minute access JWT and sets an HttpOnly refresh cookie. |
+| `POST /auth/refresh` | Public route with trusted browser Origin + rotating refresh cookie; 7-day refresh lifetime. |
+| `POST /auth/logout` | Revokes refresh cookie and clears it. |
+| `POST /auth/invitations/accept` | Public: accepts expiring single-use invite token and 12+ character chosen password. |
+| `GET /auth/me` | Logged-in account and effective permission scopes. |
+| `POST /auth/change-password` | Verifies current password, revokes prior access and sessions. |
+| `POST /auth/logout-all` | Increments token version and revokes refresh sessions. |
+| `GET /auth/mfa` | Returns two-step verification state. |
+| `POST /auth/mfa/setup` | Requires current password; returns manual TOTP setup secret. |
+| `POST /auth/mfa/activate` | Verifies six-digit code, enables MFA, rotates account version, returns recovery codes once. |
+| `POST /auth/mfa/disable` | Requires current password and TOTP/recovery code; invalidates sessions. |
+| `GET, POST /platform/businesses` | Platform Super Admin only; creation includes initial branches, limits, seeded roles and optional first admin invitation. |
+| `GET, PATCH /platform/businesses/:id` | Platform Super Admin only; update subscription plan code, active status and branch limit. |
+| `GET, POST /platform/businesses/:id/branches` | Platform Super Admin only; atomic branch-limit enforcement. |
+| `POST /platform/businesses/:id/admin-invitations` | Platform Super Admin invites a first/additional Business Admin. |
+| `GET /business/profile`, `GET, POST /business/branches` | Business permission checks, always business/branch filtered. |
+| `GET, POST /business/roles`, `GET /business/permissions` | Business-wide role management; custom roles cannot escalate their creator's rights. |
+| `GET /business/users`, `POST /business/invitations`, `POST /business/grants` | Business-wide admin rights required; target user/role/branch checked within tenant. |
+
+`POST` responses that create invitations return the **one-time token only to the authorized caller**. Email/SMS delivery is not connected; the administrator must share the code securely. Production needs an approved delivery provider and audit pipeline.
+
+The refresh cookie is valid for `/api/v1/auth` and uses `Secure` in production. The Next.js frontend proxies `/api/v1/*` to this service on the same browser origin, so access tokens stay in memory (never localStorage). Configure `FRONTEND_ORIGIN` to the exact frontend URL for cookie-origin checks.
 
 ## Directory map
 
@@ -44,7 +78,7 @@ Feature folders hold their own schemas and will later hold controllers, services
 
 ## Implementation status
 
-**This is the first architecture milestone, not a finished HRMS.** The schemas are an initial subset. Only the health HTTP endpoint is implemented; no tenant/employee/finance CRUD route can bypass RBAC because those routes have not been exposed yet.
+**Phase 1 implementation, not a finished HRMS.** Login, tenant onboarding, invitation acceptance, default/custom roles, scoped business admin endpoints, password security and TOTP MFA are implemented. Employees, payroll, attendance, vendor SDKs, finance posting, subscription charging and file uploads are **not** live. Atlas-backed end-to-end tests, distributed rate limits, email delivery and audit logs are still required before production.
 
 See [docs/architecture.md](docs/architecture.md), [docs/collection-plan.md](docs/collection-plan.md) and [docs/roadmap.md](docs/roadmap.md).
 
