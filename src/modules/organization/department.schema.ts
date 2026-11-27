@@ -6,6 +6,7 @@ export class Department {
   @Prop({ required: true }) name: string;
   @Prop({ required: true, uppercase: true }) code: string;
   @Prop({ default: true }) active: boolean;
+  @Prop({ type: String, default: null }) defaultShiftTemplateId?: string | null;
 }
 export const DepartmentSchema = SchemaFactory.createForClass(Department);
 DepartmentSchema.index({ businessId: 1, code: 1 }, { unique: true });
