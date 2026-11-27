@@ -41,6 +41,7 @@ All routes have the `/api/v1` prefix. Except for the explicitly public endpoints
 | `GET /business/profile`, `GET, POST /business/branches` | Business permission checks, always business/branch filtered. |
 | `GET, POST /business/roles`, `GET /business/permissions` | Business-wide role management; custom roles cannot escalate their creator's rights. |
 | `GET /business/users`, `POST /business/invitations`, `POST /business/grants` | Business-wide admin rights required; target user/role/branch checked within tenant. |
+| `GET /business/grants`, `PATCH /business/grants/:grantId/revoke` | List/revoke active grants; final active Business Admin is protected from revocation. |
 
 `POST` responses that create invitations return the **one-time token only to the authorized caller**. Email/SMS delivery is not connected; the administrator must share the code securely. Production needs an approved delivery provider and audit pipeline.
 

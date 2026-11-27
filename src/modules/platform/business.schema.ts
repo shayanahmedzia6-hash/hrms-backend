@@ -26,6 +26,9 @@ export class Business {
   // Plan selection is recorded here; actual subscription billing is a later module.
   @Prop({ required: true, trim: true })
   subscriptionPlanCode: string;
+
+  // Serializes concurrent permission revocations affecting the last administrator.
+  @Prop({ default: 0 }) authorizationVersion: number;
 }
 
 export const BusinessSchema = SchemaFactory.createForClass(Business);

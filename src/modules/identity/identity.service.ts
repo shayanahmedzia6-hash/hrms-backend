@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Connection, Model } from 'mongoose';
 import { Branch } from '../platform/branch.schema.js';
+import { Business } from '../platform/business.schema.js';
 import { User } from './user.schema.js';
 import { Role, RolePermission } from './role.schema.js';
 import { AccessGrant } from './access-grant.schema.js';
@@ -21,6 +22,7 @@ export class IdentityService {
     @InjectModel(AccessGrant.name) private grants: Model<AccessGrant>,
     @InjectModel(UserInvitation.name) private invitations: Model<UserInvitation>,
     @InjectModel(Branch.name) private branches: Model<Branch>,
+    @InjectModel(Business.name) private businesses: Model<Business>,
     @InjectConnection() private connection: Connection,
   ) {}
 
@@ -104,6 +106,28 @@ export class IdentityService {
   async listUsers(businessId: string) {
     const users = await this.users.find({ businessId, accountType: 'business' }).select('email status accountType createdAt').sort({ email: 1 }).lean();
     return users.map((user) => ({ id: String(user._id), email: user.email, status: user.status }));
+  }
+
+  async listGrants(businessId: string) {
+    const grants = await this.grants.find({ businessId, status: 'active' }).sort({ userId: 1 }).lean();
+    return grants.map((grant) => ({ id: String(grant._id), userId: grant.userId, roleId: grant.roleId, scopeType: grant.scopeType, branchId: grant.branchId }));
+  }
+
+  async revokeGrant(businessId: string, grantId: string) {
+    return this.connection.transaction(async (session) => {
+      // All revocations write the same tenant row: concurrent last-admin checks serialize.
+      await this.businesses.updateOne({ _id: businessId }, { $inc: { authorizationVersion: 1 } }, { session });
+      const grant = await this.grants.findOne({ _id: grantId, businessId, status: 'active' }).session(session);
+      if (!grant) throw new NotFoundException('Active grant not found');
+      const role = await this.roles.findOne({ businessId, _id: grant.roleId }).session(session);
+      if (role?.name === 'Business Admin' && grant.scopeType === 'business') {
+        const others = await this.grants.find({ businessId, roleId: grant.roleId, scopeType: 'business', status: 'active', _id: { $ne: grantId } }).session(session).lean();
+        const activeAdmin = await this.users.exists({ businessId, status: 'active', _id: { $in: others.map((candidate) => candidate.userId) } }).session(session);
+        if (!activeAdmin) throw new ConflictException('Cannot revoke the final active Business Admin');
+      }
+      await this.grants.updateOne({ _id: grantId, businessId, status: 'active' }, { $set: { status: 'revoked' } }, { session });
+      return { revoked: true };
+    });
   }
 
   async requireBusinessWideScope(scope: { branchIds: string[] | null }) {

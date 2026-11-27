@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { z } from 'zod';
 import { parseInput } from '../../common/http/parse-input.js';
 import { BusinessPermissionGuard, RequirePermission } from '../identity/guards.js';
 import type { AuthenticatedRequest } from '../identity/auth.types.js';
@@ -78,5 +79,20 @@ export class BusinessController {
     const rolePermissions = await this.permissions.permissionsForRole(req.actor.businessId!, input.roleId);
     await this.permissions.assertDelegable(req.actor, rolePermissions, input.scopeType, input.branchId);
     return this.identities.grantRole(req.actor.businessId!, input.userId, input);
+  }
+
+  @Get('grants')
+  @RequirePermission('grants.manage')
+  async grants(@Req() req: AuthenticatedRequest) {
+    await this.identities.requireBusinessWideScope(req.accessScope!);
+    return this.identities.listGrants(req.actor.businessId!);
+  }
+
+  @Patch('grants/:grantId/revoke')
+  @RequirePermission('grants.manage')
+  async revoke(@Req() req: AuthenticatedRequest, @Param('grantId') grantId: string) {
+    await this.identities.requireBusinessWideScope(req.accessScope!);
+    const id = parseInput(z.string().regex(/^[0-9a-fA-F]{24}$/), grantId);
+    return this.identities.revokeGrant(req.actor.businessId!, id);
   }
 }
