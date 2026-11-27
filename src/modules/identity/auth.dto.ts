@@ -1,13 +1,11 @@
 import { z } from 'zod';
 
-const email = z.email().max(254).transform((value) => value.toLowerCase());
 const password = z.string().min(12).max(128);
 
 export const loginInput = z.strictObject({
-  email,
+  // One sign-in form for platform and business users. The server resolves the account.
+  identifier: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(128),
-  accountType: z.enum(['platform', 'business']),
-  businessCode: z.string().trim().min(2).max(32).optional(),
   mfaCode: z.string().min(6).max(32).optional(),
 });
 

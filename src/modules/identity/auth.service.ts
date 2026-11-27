@@ -37,28 +37,32 @@ export class AuthService {
   }
 
   async login(input: z.infer<typeof loginInput>, ip = 'unknown') {
-    const identity = `${input.accountType}:${input.businessCode?.toUpperCase() ?? ''}:${input.email}`;
+    const identifier = input.identifier.trim();
+    const identity = identifier.toLowerCase();
     await this.limiter.assertAllowed(identity, ip);
-    if (input.accountType === 'business' && !input.businessCode) throw new UnauthorizedException('Invalid credentials');
-    const business = input.accountType === 'business'
-      ? await this.businesses.findOne({ code: input.businessCode!.toUpperCase(), status: 'active' }).lean()
-      : null;
-    const businessId = input.accountType === 'platform' ? null : business ? String(business._id) : '__invalid__';
-    const user = await this.users.findOne({ businessId, accountType: input.accountType, email: input.email, status: 'active' }).select('+passwordHash').lean();
+    // Employee codes remain business-scoped; never guess a tenant if an identifier
+    // exists in more than one business. Email is the safe fallback in that case.
+    const lookup = identifier.includes('@')
+      ? { email: identity }
+      : { employeeCode: identifier.toUpperCase() };
+    const candidates = await this.users.find({ ...lookup, status: 'active' })
+      .select('+passwordHash').limit(2).lean();
+    const user = candidates.length === 1 ? candidates[0] : null;
     if (!(await verifyPassword(input.password, user?.passwordHash ?? null)) || !user) {
       await this.limiter.failure(identity, ip);
       throw new UnauthorizedException('Invalid credentials');
     }
+    await this.checkBusiness(user.businessId);
     if (user.mfaEnabled) {
       if (!input.mfaCode) {
-        await this.limiter.failure(identity, ip);
-        throw new UnauthorizedException('Two-step verification code required');
+        // The first screen needs only identifier + password. Ask for MFA next.
+        return { mfaRequired: true as const };
       }
       try { await this.mfa.verifyLogin(String(user._id), input.mfaCode); }
       catch (error) { await this.limiter.failure(identity, ip); throw error; }
     }
     await this.limiter.success(identity, ip);
-    return this.issueSession({ id: String(user._id), email: user.email, businessId: user.businessId, accountType: user.accountType as Actor['accountType'] }, user.tokenVersion);
+    return { mfaRequired: false as const, ...(await this.issueSession({ id: String(user._id), email: user.email, businessId: user.businessId, accountType: user.accountType as Actor['accountType'] }, user.tokenVersion)) };
   }
 
   private async issueSession(actor: Actor, version: number) {

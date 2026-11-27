@@ -8,10 +8,21 @@ import type { AuthenticatedRequest } from './auth.types.js';
 import { MfaService } from './mfa.service.js';
 
 const COOKIE = 'hrms_refresh';
+const ROUTE_HINT = 'hrms_signed_in';
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
 function cookieOptions() {
   return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/api/v1/auth' };
+}
+
+// Navigation hint only. Not an authentication credential: all data access goes
+// through JWT verification and the NestJS business/branch permission guards.
+function setRouteHint(res: Response) {
+  res.cookie(ROUTE_HINT, '1', { ...cookieOptions(), path: '/', maxAge: MAX_AGE });
+}
+
+function clearRouteHint(res: Response) {
+  res.clearCookie(ROUTE_HINT, { ...cookieOptions(), path: '/' });
 }
 
 function refreshCookie(request: Request): string | undefined {
@@ -36,8 +47,10 @@ export class AuthController {
   @HttpCode(200)
   async login(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.login(parseInput(loginInput, body), req.ip ?? req.socket.remoteAddress ?? 'unknown');
+    if (result.mfaRequired) return { mfaRequired: true };
     res.cookie(COOKIE, result.refreshToken, { ...cookieOptions(), maxAge: MAX_AGE });
-    return { accessToken: result.accessToken, account: result.account };
+    setRouteHint(res);
+    return { mfaRequired: false, accessToken: result.accessToken, account: result.account };
   }
 
   @Public()
@@ -49,6 +62,7 @@ export class AuthController {
     if (!token) throw new UnauthorizedException('Refresh cookie required');
     const result = await this.auth.refresh(token);
     res.cookie(COOKIE, result.refreshToken, { ...cookieOptions(), maxAge: MAX_AGE });
+    setRouteHint(res);
     return { accessToken: result.accessToken, account: result.account };
   }
 
@@ -66,6 +80,7 @@ export class AuthController {
     requireTrustedOrigin(req);
     await this.auth.logout(refreshCookie(req));
     res.clearCookie(COOKIE, cookieOptions());
+    clearRouteHint(res);
   }
 
   @Get('me')
@@ -78,6 +93,7 @@ export class AuthController {
   async logoutAll(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
     await this.auth.logoutAll(req.actor);
     res.clearCookie(COOKIE, cookieOptions());
+    clearRouteHint(res);
   }
 
   @Post('change-password')
@@ -86,6 +102,7 @@ export class AuthController {
     const input = parseInput(changePasswordInput, body);
     await this.auth.changePassword(req.actor, input.currentPassword, input.newPassword);
     res.clearCookie(COOKIE, cookieOptions());
+    clearRouteHint(res);
   }
 
   @Get('mfa')

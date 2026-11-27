@@ -15,7 +15,7 @@ NestJS 12, TypeScript 6, MongoDB Atlas / Mongoose. The Phase 1 API now implement
 7. `npm run start:dev`
 8. `GET http://localhost:4000/api/v1/health`
 
-The API requires a working transaction-capable MongoDB Atlas connection at startup. No deployment or Atlas configuration has happened yet. This service has not been tested against your actual Atlas cluster.
+The API requires a working transaction-capable MongoDB Atlas connection at startup. Configure your own environment-specific credentials; do not commit them. A development Atlas bootstrap has been carried out manually, but automated live Atlas integration tests and production deployment are still pending.
 
 ## Phase 1 API routes
 
@@ -23,7 +23,7 @@ All routes have the `/api/v1` prefix. Except for the explicitly public endpoints
 
 | Route | Policy / operation |
 | --- | --- |
-| `POST /auth/login` | Public: email, password, `accountType`, and `businessCode` for business logins; optional `mfaCode`. Returns 15-minute access JWT and sets an HttpOnly refresh cookie. |
+| `POST /auth/login` | Public: `identifier` (email or employee code) and `password`; never asks the browser for account type or business code. Resolves exactly one active account, checks its tenant status, and returns either `{mfaRequired: true}` or the 15-minute access JWT with an HttpOnly refresh cookie. Optional `mfaCode` is submitted only for the second step. Ambiguous identifiers fail closed. |
 | `POST /auth/refresh` | Public route with trusted browser Origin + rotating refresh cookie; 7-day refresh lifetime. |
 | `POST /auth/logout` | Revokes refresh cookie and clears it. |
 | `POST /auth/invitations/accept` | Public: accepts expiring single-use invite token and 12+ character chosen password. |
@@ -45,7 +45,7 @@ All routes have the `/api/v1` prefix. Except for the explicitly public endpoints
 
 `POST` responses that create invitations return the **one-time token only to the authorized caller**. Email/SMS delivery is not connected; the administrator must share the code securely. Production needs an approved delivery provider and audit pipeline.
 
-The refresh cookie is valid for `/api/v1/auth` and uses `Secure` in production. The Next.js frontend proxies `/api/v1/*` to this service on the same browser origin, so access tokens stay in memory (never localStorage). Configure `FRONTEND_ORIGIN` to the exact frontend URL for cookie-origin checks.
+The refresh cookie is valid for `/api/v1/auth` and uses `Secure` in production. A separate HttpOnly `hrms_signed_in` cookie scoped to `/` is only a navigation hint for Next.js `proxy.ts`; it is not proof of authentication. Every API request still requires verified JWT and, for business routes, permission/branch checks. The Next.js frontend proxies `/api/v1/*` to this service on the same browser origin, so access tokens stay in memory (never localStorage). Configure `FRONTEND_ORIGIN` to the exact frontend URL for cookie-origin checks.
 
 ## Directory map
 
